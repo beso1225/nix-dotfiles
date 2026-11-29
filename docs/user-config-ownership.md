@@ -23,6 +23,7 @@ directories: applications often store credentials and session data beside config
 | `.config/herdr` | `config.toml` | Sockets, logs, sessions/snapshots, integration scripts |
 | `.config/hunk` | `config.toml` | `state.json` |
 | `.config/karabiner` | `karabiner.json` | Automatic backups and downloaded modification assets |
+| `.config/op-env` | Sample and any explicitly shared profiles containing only 1Password secret references | 1Password owns API key values. Personal profiles can stay local |
 | `.config/pstack` | `dsh-tools.md` contains the DSH tool mapping | APM owns deployed pstack skills |
 | `.config/rstudio` | `rstudio-prefs.json` | Dictionaries and other app data |
 | `.config/yazi` | `init.lua`, `keymap.toml`, `package.toml`, `theme.toml`, `yazi.toml` | `ya pkg` owns `plugins` and `flavors` |
@@ -32,6 +33,9 @@ directories: applications often store credentials and session data beside config
 Previously migrated Neovim, AeroSpace, zsh functions, and zsh-abbr content stay
 chezmoi-owned. There are no Home Manager `home.file` declarations for the new
 targets, so this phase requires no ownership removal from Nix.
+
+nix-darwin declares the Homebrew `1password-cli` cask. Home Manager registers
+the chezmoi-managed `oprun` function for zsh autoload. See [API key setup and use](secrets.md).
 
 ### Files shared with applications
 

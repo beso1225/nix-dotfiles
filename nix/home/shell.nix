@@ -56,7 +56,7 @@
 
       # Load chezmoi-managed custom zsh functions via fpath
       fpath=($HOME/.config/zsh/functions $fpath)
-      autoload -Uz ccnew y
+      autoload -Uz ccnew y oprun
 
       # Completion styling
       zstyle ':completion:*' menu select

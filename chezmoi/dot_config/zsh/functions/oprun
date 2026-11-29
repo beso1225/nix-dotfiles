@@ -1,0 +1,26 @@
+emulate -L zsh
+
+if (( $# < 2 )) || [[ -z $2 ]]; then
+  print -u2 -- 'Usage: oprun <profile> <command> [args...]'
+  return 2
+fi
+
+local profile=$1
+shift
+if [[ ! $profile =~ '^[A-Za-z0-9][A-Za-z0-9_-]*$' ]]; then
+  print -u2 -- 'oprun: invalid profile name (use letters, digits, underscores, or hyphens, starting with a letter or digit)'
+  return 2
+fi
+
+local env_file="$HOME/.config/op-env/$profile.env"
+if [[ ! -f $env_file ]]; then
+  print -u2 -- "oprun: profile file not found: $env_file"
+  return 1
+fi
+
+if ! whence -p op >/dev/null; then
+  print -u2 -- 'oprun: 1Password CLI (op) not found on PATH'
+  return 127
+fi
+
+command op run --env-file="$env_file" -- "$@"

@@ -91,6 +91,57 @@ test ! -e "$tmp_home/nix"
 
 rg -q 'fpath=\(\$HOME/\.config/zsh/functions \$fpath\)' \
   "$repo_root/nix/home/shell.nix"
-rg -q 'autoload -Uz ccnew y' "$repo_root/nix/home/shell.nix"
+rg -q 'autoload -Uz ccnew y oprun$' "$repo_root/nix/home/shell.nix"
 
 echo "chezmoi phase 3 ownership contract: ok"
+
+test -f "$tmp_home/.config/op-env/openrouter.env.example"
+test ! -e "$tmp_home/.config/op-env/openrouter.env"
+printf '%s\n' 'OPENROUTER_API_KEY=op://ExampleVault/ExampleItem/credential' \
+  > "$tmp_home/.config/op-env/openrouter.env"
+mock_bin="$tmp_home/mock bin"
+mkdir "$mock_bin"
+cat > "$mock_bin/op" <<'EOF'
+#!/bin/sh
+[ "$#" -eq 7 ] &&
+  [ "$1" = run ] &&
+  [ "$2" = "--env-file=$HOME/.config/op-env/openrouter.env" ] &&
+  [ "$3" = -- ] &&
+  [ "$4" = example-command ] &&
+  [ "$5" = 'two words' ] &&
+  [ "$6" = '' ] &&
+  [ "$7" = '--flag=*' ] || exit 99
+exit "${MOCK_OP_STATUS:-0}"
+EOF
+chmod +x "$mock_bin/op"
+
+env -i HOME="$tmp_home" PATH="$mock_bin" "$(command -v zsh)" -f <<'EOF'
+setopt errexit
+fpath=("$HOME/.config/zsh/functions" $fpath)
+autoload -Uz oprun
+
+expect_error() {
+  local expected_status=$1 expected_message=$2 status_code=0
+  shift 2
+  "$@" >"$HOME/stdout" 2>"$HOME/stderr" || status_code=$?
+  local error_message="$(<"$HOME/stderr")"
+  if [[ $status_code != $expected_status || $error_message != *"$expected_message"* || -s "$HOME/stdout" ]]; then
+    print -u2 -- "Expected exit $expected_status and stderr containing '$expected_message'. Got exit $status_code: $error_message"
+    return 1
+  fi
+}
+
+expected_args=(openrouter example-command 'two words' '' '--flag=*')
+oprun "${expected_args[@]}"
+MOCK_OP_STATUS=37 expect_error 37 '' oprun "${expected_args[@]}"
+expect_error 2 'Usage:' oprun
+expect_error 2 'Usage:' oprun openrouter
+expect_error 2 'Usage:' oprun openrouter ''
+for profile in '' ../openrouter .openrouter -openrouter 'open/router' 'open router'; do
+  expect_error 2 'invalid profile' oprun "$profile" example-command
+done
+expect_error 1 'profile file not found' oprun missing example-command
+PATH="$HOME/empty-bin" expect_error 127 '1Password CLI' oprun "${expected_args[@]}"
+EOF
+
+echo "oprun contract: ok"

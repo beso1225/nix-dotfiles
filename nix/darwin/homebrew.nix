@@ -31,6 +31,7 @@
       "herdr"
     ];
     casks = [
+      "1password-cli"
       "copilot-cli"
       "codex"
       "ollama-app"
