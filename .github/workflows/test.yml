@@ -56,7 +56,7 @@ jobs:
             experimental-features = nix-command flakes
 
       - name: Verify chezmoi ownership and restoration
-        run: nix shell --inputs-from . pkfire nixpkgs#chezmoi nixpkgs#python3 nixpkgs#ripgrep --command pkf run test-chezmoi
+        run: nix shell --inputs-from . pkfire nixpkgs#chezmoi nixpkgs#python3 nixpkgs#ripgrep nixpkgs#zsh --command pkf run test-chezmoi
 
       - name: Verify the AeroSpace automation contract
         run: nix shell --inputs-from . pkfire nixpkgs#ripgrep nixpkgs#nodejs --command pkf run test-aerospace
