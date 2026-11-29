@@ -6,6 +6,24 @@ return {
       vim.g.lean_config = {
         mappings = true,
       }
+      local register_capability = "client/registerCapability"
+      vim.lsp.config("leanls", {
+        handlers = {
+          [register_capability] = function(err, params, ctx)
+            -- Older Lean servers send null for an omitted watcher kind (lean4#10597).
+            for _, registration in ipairs(params.registrations) do
+              if registration.method == "workspace/didChangeWatchedFiles" then
+                for _, watcher in ipairs(registration.registerOptions.watchers) do
+                  if watcher.kind == vim.NIL then
+                    watcher.kind = nil
+                  end
+                end
+              end
+            end
+            return vim.lsp.handlers[register_capability](err, params, ctx)
+          end,
+        },
+      })
     end,
   },
   {
