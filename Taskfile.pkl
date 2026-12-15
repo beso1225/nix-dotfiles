@@ -144,11 +144,13 @@ local testChezmoiTask = new Task {
     "nix/home/shell.nix"
     "tests/chezmoi/phase3_contract.sh"
     "tests/chezmoi/phase4_contract.py"
+    "tests/chezmoi/phase5_contract.py"
     "tests/chezmoi/modify_templates_test.py"
   }
   cmd = """
     bash tests/chezmoi/phase3_contract.sh
     python3 tests/chezmoi/phase4_contract.py
+    python3 tests/chezmoi/phase5_contract.py
     python3 tests/chezmoi/modify_templates_test.py
     """
 }

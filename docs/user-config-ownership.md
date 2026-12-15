@@ -29,10 +29,13 @@ directories: applications often store credentials and session data beside config
 | `.config/yazi` | `init.lua`, `keymap.toml`, `package.toml`, `theme.toml`, `yazi.toml` | `ya pkg` owns `plugins` and `flavors` |
 | `.config/zed` | `settings.json`, `keymap.json` | Conversations, prompt databases, downloaded themes |
 | `.config/zellij` | `config.kdl`, `themes/tokyonight.kdl` | Full default-config dump and other themes |
+| `.config/zsh` | `functions/*`, `local.zsh` (seeded once via `create_local.zsh` so local edits are preserved) | `.zshenv`, `.zprofile`, and `.zshrc` remain Home Manager-owned via `programs.zsh` |
 
 Previously migrated Neovim, AeroSpace, zsh functions, and zsh-abbr content stay
-chezmoi-owned. There are no Home Manager `home.file` declarations for the new
-targets, so this phase requires no ownership removal from Nix.
+chezmoi-owned. `.gitconfig` is the only remaining `home.file` entry in Nix; no
+migrated chezmoi paths remain in `home.file`. `programs.zsh.initContent` in
+`nix/home/shell.nix` conditionally sources `~/.config/zsh/local.zsh` so Nix owns
+shell wiring while chezmoi owns user shell fragments.
 
 nix-darwin declares the Homebrew `1password-cli` cask. Home Manager registers
 the chezmoi-managed `oprun` function for zsh autoload. See [API key setup and use](secrets.md).
@@ -260,10 +263,15 @@ Review local changes with `chezmoi --source <repo-path>/chezmoi diff`. For ordin
 files, use `chezmoi add <specific-file>` after editing; for partial files, edit
 the corresponding `modify_` template instead. Avoid recursive `chezmoi add ~`.
 
-Run `pkf run test-chezmoi` to check both migration phases. Phase 4 restores fresh
+Run `pkf run test-chezmoi` to check all migration phases (Phases 3, 4, and 5).
+Phase 4 restores fresh
 and populated temporary homes, verifies preserved app values and hook state,
 tests excluded files even when accidentally imported into source, and checks
-that repeated apply is idempotent. Manifest and lockfile checks enforce the
+that repeated apply is idempotent. Phase 5 verifies that `.gitconfig` is the
+only remaining `home.file` entry, that `programs.zsh.initContent` safely sources
+`~/.config/zsh/local.zsh`, that `create_local.zsh` is idempotent and preserves
+local edits across repeated `chezmoi apply`, and that `zsh` starts cleanly both
+with and without `local.zsh`. Manifest and lockfile checks enforce the
 complete official OpenAI dependencies, all declared branch refs, and consistent
 lockfile commit pins. Tests do not modify the real home directory or need
 network/private repository access.
