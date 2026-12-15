@@ -70,6 +70,12 @@ inventory, APM exclusions, partial-file handling, and restoration commands.
 `.gitconfig` remains Home Manager-owned; generated application state and credentials
 remain outside chezmoi. Nix ownership of `programs.*` does not change.
 
+Phase 5 (issue #62) finalizes the `home.file` audit and zsh parent/child boundary:
+`.gitconfig` is the only remaining `home.file` entry, `programs.zsh.initContent`
+in Nix conditionally sources `~/.config/zsh/local.zsh`, and chezmoi seeds that
+fragment once via `chezmoi/dot_config/zsh/create_local.zsh` so user-local edits
+survive repeated `chezmoi apply` and `darwin-rebuild switch` runs.
+
 ## Target Ownership Model
 
 ### Keep in Nix
@@ -98,8 +104,8 @@ Do not fully migrate `.zshrc` to chezmoi.
 Recommended split:
 
 - Nix owns the main `programs.zsh` setup
-- chezmoi owns user shell fragments such as `~/.config/zsh/local.zsh` and `~/.config/zsh/functions/*`
-- Nix sources the chezmoi-managed shell fragment from `initExtra`
+- chezmoi owns user shell fragments such as `~/.config/zsh/local.zsh` (seeded via `create_local.zsh`) and `~/.config/zsh/functions/*`
+- Nix sources the chezmoi-managed shell fragment from `programs.zsh.initContent` (replacing the removed `initExtra` option)
 
 This avoids double ownership of `.zshrc` while still allowing fast user-level edits.
 
@@ -260,17 +266,31 @@ Important rule:
 
 ### Phase 5: settle zsh ownership
 
-Keep `programs.zsh` in Nix, but source a chezmoi-managed fragment from Nix.
-
-Example direction:
+Keep `programs.zsh` in Nix (with `dotDir = config.home.homeDirectory;` pinned so
+future `home.stateVersion` upgrades do not relocate `.zshrc` into
+`~/.config/zsh`), and source a chezmoi-managed fragment from Nix using
+`programs.zsh.initContent` (Home Manager's successor to the removed `initExtra`
+option). Wrap the `local.zsh` guard in `lib.mkAfter` inside `lib.mkMerge` so
+user-local overrides run last, after Nix-managed integrations (`starship`,
+`sheldon`, `carapace`):
 
 ```nix
-programs.zsh.initExtra = ''
-  if [ -f "$HOME/.config/zsh/local.zsh" ]; then
-    source "$HOME/.config/zsh/local.zsh"
-  fi
-'';
+programs.zsh.initContent = lib.mkMerge [
+  ''
+    # Core Nix-managed zsh setup...
+  ''
+  (lib.mkAfter ''
+    if [ -f "$HOME/.config/zsh/local.zsh" ] && [ -r "$HOME/.config/zsh/local.zsh" ]; then
+      source "$HOME/.config/zsh/local.zsh"
+    fi
+  '')
+];
 ```
+
+Chezmoi seeds `~/.config/zsh/local.zsh` with `chezmoi/dot_config/zsh/create_local.zsh`
+so fresh machines receive the fragment while subsequent `chezmoi apply` runs
+preserve user-local edits. `.gitconfig` remains the only `home.file` declaration
+in `nix/home/shell.nix`.
 
 This preserves Nix-controlled shell behavior while allowing direct edits to user shell content.
 
@@ -301,6 +321,7 @@ Phase 4 resolves the initial choices as follows:
 
 ## Recommended Next Step
 
-Continue with Phase 5's optional zsh fragment wiring and Phase 6's general
-operations guide. Keep `.zshrc` main ownership in Nix. The Phase 4 restore and
-update workflow is already documented in [User Config Ownership](user-config-ownership.md).
+Continue with Phase 6's general operations guide. `.zshrc` main ownership
+remains in Nix with `~/.config/zsh/local.zsh` wired as the chezmoi-seeded user
+fragment. The Phase 4 restore and update workflow is already documented in
+[User Config Ownership](user-config-ownership.md).
