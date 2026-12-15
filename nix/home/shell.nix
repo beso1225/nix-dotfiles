@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 {
   home.sessionVariables = {
     FZF_TMUX = "1";
@@ -21,6 +21,9 @@
 
   programs.zsh = {
     enable = true;
+    # Pin zsh startup files to $HOME so bumping home.stateVersion >= 26.05
+    # does not move .zshrc/.zshenv/.zprofile into ~/.config/zsh.
+    dotDir = config.home.homeDirectory;
     # Autosuggestions and syntax-highlighting are managed by sheldon above.
     autosuggestion.enable = false;
     syntaxHighlighting.enable = false;

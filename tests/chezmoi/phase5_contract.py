@@ -53,8 +53,11 @@ def extract_local_zsh_source_block() -> str:
     shell_text = SHELL_NIX.read_text()
     assert re.search(r"(?m)^\s*programs\.zsh\s*=\s*\{", shell_text)
     assert re.search(r"(?m)^\s*enable\s*=\s*true;", shell_text)
+    assert re.search(r"(?m)^\s*dotDir\s*=\s*config\.home\.homeDirectory;", shell_text), (
+        "programs.zsh.dotDir must be pinned to config.home.homeDirectory"
+    )
     assert not re.search(r"\binitExtra\b", shell_text), (
-        "use programs.zsh.initContent instead of deprecated initExtra"
+        "use programs.zsh.initContent instead of removed initExtra"
     )
     assert re.search(r"(?m)^\s*initContent\s*=", shell_text)
     assert re.search(r"\blib\.mkAfter\b", shell_text), (
@@ -84,7 +87,7 @@ def check_chezmoi_boundaries() -> None:
         assert nix_owned in ignore_lines, f"{nix_owned} must remain in .chezmoiignore"
 
 
-def run_chezmoi(home: Path, config: Path, state: Path, *args: str) -> str:
+def run_chezmoi(home: Path, config: Path, state: Path, *args: str, force: bool = False) -> str:
     cmd = [
         "chezmoi",
         "--config",
@@ -95,10 +98,11 @@ def run_chezmoi(home: Path, config: Path, state: Path, *args: str) -> str:
         str(home),
         "--persistent-state",
         str(state),
-        "--force",
-        *args,
     ]
-    result = subprocess.run(cmd, text=True, capture_output=True)
+    if force:
+        cmd.append("--force")
+    cmd.extend(args)
+    result = subprocess.run(cmd, stdin=subprocess.DEVNULL, text=True, capture_output=True)
     if result.returncode != 0:
         raise RuntimeError(
             f"chezmoi {' '.join(args)} failed ({result.returncode}): {result.stderr or result.stdout}"
@@ -156,17 +160,19 @@ def check_chezmoi_and_zsh_runtime(source_block: str) -> None:
         assert local_zsh.is_file()
         assert local_zsh.read_bytes() == expected_seed
         assert run_chezmoi(fresh_home, fresh_cfg, fresh_state, "status").strip() == ""
+        assert run_chezmoi(fresh_home, fresh_cfg, fresh_state, "diff").strip() == ""
 
         seeded_res = run_zsh_snippet(fresh_home, source_block)
         assert seeded_res.returncode == 0, seeded_res.stderr
         assert seeded_res.stdout == "" and seeded_res.stderr == ""
 
-        # Repeated apply must be idempotent.
+        # Repeated apply (without --force) must be idempotent.
         run_chezmoi(fresh_home, fresh_cfg, fresh_state, "apply")
         assert local_zsh.read_bytes() == expected_seed
         assert run_chezmoi(fresh_home, fresh_cfg, fresh_state, "status").strip() == ""
+        assert run_chezmoi(fresh_home, fresh_cfg, fresh_state, "diff").strip() == ""
 
-        # User-local edits must survive repeated chezmoi apply and load in zsh.
+        # User-local edits must produce no diff and survive non-forced and forced apply.
         custom_content = (
             expected_seed.decode()
             + '\nexport PHASE5_MARKER="from-local-zsh"\n'
@@ -174,7 +180,10 @@ def check_chezmoi_and_zsh_runtime(source_block: str) -> None:
         )
         local_zsh.write_text(custom_content)
         assert run_chezmoi(fresh_home, fresh_cfg, fresh_state, "status").strip() == ""
+        assert run_chezmoi(fresh_home, fresh_cfg, fresh_state, "diff").strip() == ""
         run_chezmoi(fresh_home, fresh_cfg, fresh_state, "apply")
+        assert local_zsh.read_text() == custom_content
+        run_chezmoi(fresh_home, fresh_cfg, fresh_state, "apply", force=True)
         assert local_zsh.read_text() == custom_content
 
         loaded_res = run_zsh_snippet(fresh_home, source_block, "phase5_probe")
@@ -182,7 +191,7 @@ def check_chezmoi_and_zsh_runtime(source_block: str) -> None:
         assert loaded_res.stdout.strip() == "loaded:from-local-zsh"
         assert loaded_res.stderr == ""
 
-        # 2. Populated home: pre-existing local.zsh must not be overwritten.
+        # 2. Populated home: pre-existing local.zsh must not be overwritten or prompt.
         existing_home = root / "existing"
         existing_local = existing_home / ".config/zsh/local.zsh"
         existing_local.parent.mkdir(parents=True)
@@ -197,6 +206,7 @@ def check_chezmoi_and_zsh_runtime(source_block: str) -> None:
         run_chezmoi(existing_home, existing_cfg, existing_state, "apply")
         assert existing_local.read_text() == preexisting
         assert run_chezmoi(existing_home, existing_cfg, existing_state, "status").strip() == ""
+        assert run_chezmoi(existing_home, existing_cfg, existing_state, "diff").strip() == ""
         run_chezmoi(existing_home, existing_cfg, existing_state, "apply")
         assert existing_local.read_text() == preexisting
 

@@ -105,7 +105,7 @@ Recommended split:
 
 - Nix owns the main `programs.zsh` setup
 - chezmoi owns user shell fragments such as `~/.config/zsh/local.zsh` (seeded via `create_local.zsh`) and `~/.config/zsh/functions/*`
-- Nix sources the chezmoi-managed shell fragment from `programs.zsh.initContent` (replacing the deprecated `initExtra` option)
+- Nix sources the chezmoi-managed shell fragment from `programs.zsh.initContent` (replacing the removed `initExtra` option)
 
 This avoids double ownership of `.zshrc` while still allowing fast user-level edits.
 
@@ -266,16 +266,25 @@ Important rule:
 
 ### Phase 5: settle zsh ownership
 
-Keep `programs.zsh` in Nix, but source a chezmoi-managed fragment from Nix using
-`programs.zsh.initContent` (Home Manager's non-deprecated successor to
-`initExtra`):
+Keep `programs.zsh` in Nix (with `dotDir = config.home.homeDirectory;` pinned so
+future `home.stateVersion` upgrades do not relocate `.zshrc` into
+`~/.config/zsh`), and source a chezmoi-managed fragment from Nix using
+`programs.zsh.initContent` (Home Manager's successor to the removed `initExtra`
+option). Wrap the `local.zsh` guard in `lib.mkAfter` inside `lib.mkMerge` so
+user-local overrides run last, after Nix-managed integrations (`starship`,
+`sheldon`, `carapace`):
 
 ```nix
-programs.zsh.initContent = ''
-  if [ -f "$HOME/.config/zsh/local.zsh" ] && [ -r "$HOME/.config/zsh/local.zsh" ]; then
-    source "$HOME/.config/zsh/local.zsh"
-  fi
-'';
+programs.zsh.initContent = lib.mkMerge [
+  ''
+    # Core Nix-managed zsh setup...
+  ''
+  (lib.mkAfter ''
+    if [ -f "$HOME/.config/zsh/local.zsh" ] && [ -r "$HOME/.config/zsh/local.zsh" ]; then
+      source "$HOME/.config/zsh/local.zsh"
+    fi
+  '')
+];
 ```
 
 Chezmoi seeds `~/.config/zsh/local.zsh` with `chezmoi/dot_config/zsh/create_local.zsh`
