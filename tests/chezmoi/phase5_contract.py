@@ -59,18 +59,27 @@ def extract_local_zsh_source_block() -> str:
     assert not re.search(r"\binitExtra\b", shell_text), (
         "use programs.zsh.initContent instead of removed initExtra"
     )
-    assert re.search(r"(?m)^\s*initContent\s*=", shell_text)
-    assert re.search(r"\blib\.mkAfter\b", shell_text), (
-        "local.zsh should be sourced via lib.mkAfter so user overrides run last"
+    assert re.search(r"(?m)^\s*initContent\s*=\s*lib\.mkMerge\s*\[", shell_text), (
+        "programs.zsh.initContent must use lib.mkMerge to order local.zsh last"
     )
+    mk_after_match = re.search(
+        r"(?ms)\(lib\.mkAfter\s+''\n(.*?)''\)",
+        shell_text,
+    )
+    assert mk_after_match, (
+        "local.zsh must be sourced inside a lib.mkAfter block so user overrides run last"
+    )
+    mk_after_body = mk_after_match.group(1)
 
     match = re.search(
         r'(?ms)^([ \t]*if \[ -f "\$HOME/\.config/zsh/local\.zsh" \][^\n]*\n'
         r'[ \t]*source "\$HOME/\.config/zsh/local\.zsh"\n'
         r'[ \t]*fi)$',
-        shell_text,
+        mk_after_body,
     )
-    assert match, "nix/home/shell.nix must conditionally source $HOME/.config/zsh/local.zsh"
+    assert match, (
+        "nix/home/shell.nix must conditionally source $HOME/.config/zsh/local.zsh inside lib.mkAfter"
+    )
     return match.group(1)
 
 
