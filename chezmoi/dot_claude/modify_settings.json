@@ -1,2 +1,10 @@
 {{- /* chezmoi:modify-template */ -}}
-{{ fromJson (default "{}" .chezmoi.stdin) | setValueAtPath "theme" "dark" | toPrettyJson }}
+{{- $stdin := .chezmoi.stdin -}}
+{{- $config := fromJson (default "{}" $stdin) -}}
+{{- $original := deepCopy $config -}}
+{{- $desired := setValueAtPath "theme" "dark" $config -}}
+{{- if deepEqual $original $desired -}}
+{{- $stdin -}}
+{{- else -}}
+{{- $desired | toPrettyJson -}}
+{{- end -}}

@@ -1,0 +1,28 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* Manage preferences without capturing desktop runtime or project trust. */ -}}
+{{- /* Keep existing non-empty model settings; seed defaults only when missing. */ -}}
+{{- $stdin := .chezmoi.stdin -}}
+{{- $config := fromToml $stdin -}}
+{{- $original := deepCopy $config -}}
+{{- $model := "gpt-6.1-sol" -}}
+{{- if and (hasKey $config "model") (ne (toString (get $config "model")) "") -}}
+{{- $model = get $config "model" -}}
+{{- end -}}
+{{- $effort := "medium" -}}
+{{- if and (hasKey $config "model_reasoning_effort") (ne (toString (get $config "model_reasoning_effort")) "") -}}
+{{- $effort = get $config "model_reasoning_effort" -}}
+{{- end -}}
+{{- $desired := $config
+   | setValueAtPath "model" $model
+   | setValueAtPath "model_reasoning_effort" $effort
+   | setValueAtPath "personality" "pragmatic"
+   | setValueAtPath "service_tier" "default"
+   | setValueAtPath "features.hooks" true
+   | setValueAtPath "features.js_repl" false
+   | setValueAtPath "features.reasoning_effort_override" true
+   | setValueAtPath "features.context_management.experimental_mode" true -}}
+{{- if deepEqual $original $desired -}}
+{{- $stdin -}}
+{{- else -}}
+{{- $desired | toToml -}}
+{{- end -}}

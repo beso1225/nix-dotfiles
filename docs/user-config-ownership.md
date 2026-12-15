@@ -42,16 +42,25 @@ the chezmoi-managed `oprun` function for zsh autoload. See [API key setup and us
 Codex stores user defaults in `~/.codex/config.toml`
 ([OpenAI configuration documentation](https://learn.chatgpt.com/docs/config-file/config-basic)).
 The installed desktop app also writes machine-specific integration entries there.
-`dot_codex/modify_config.toml` updates only these user preferences:
+`dot_codex/modify_private_config.toml` is a `private_` modify template, so the
+managed `~/.codex/config.toml` keeps mode `600`. It updates only these user
+preferences:
 
 - `model`, `model_reasoning_effort`, `personality`, `service_tier`
 - `features.hooks`, `features.js_repl`, `features.reasoning_effort_override`
 - `features.context_management.experimental_mode`
 
+`model` and `model_reasoning_effort` are seeded with `gpt-6.1-sol` and `medium`
+only when missing or empty; existing non-empty values are kept as-is.
 Every other TOML value is preserved, including `notify`, MCP servers,
 marketplaces, plugins, and trusted projects. Fresh homes receive just the managed
 preferences, without paths to uninstalled desktop runtimes. Edit the modify
 template to change these preferences; do not recursively re-add `.codex`.
+
+The modify templates for `.claude/settings.json` and `.codex/config.toml` emit
+stdin byte-for-byte unchanged when every managed key already has the intended
+value, so key order, whitespace, formatting, and comments are not rewritten.
+They reserialize only when a managed key actually needs to change.
 
 The JSON modify templates preserve unrelated settings and herdr registrations.
 Codex's RunCat hook uses `$HOME` at execution time and replaces existing RunCat
@@ -78,9 +87,9 @@ and use Notion shared memory with the Agent Operating Guide URL and
 
 These templates use chezmoi's documented
 [partial-file management](https://www.chezmoi.io/user-guide/manage-different-types-of-file/).
-TOML/JSON serialization can change formatting and remove comments; values outside
-the selected keys remain local. Invalid existing TOML/JSON fails the apply instead
-of discarding it.
+When a managed key changes, TOML/JSON serialization can change formatting and
+remove comments; values outside the selected keys remain local. Invalid existing
+TOML/JSON fails the apply instead of discarding it.
 
 ### Skill dependencies and local changes
 

@@ -6,6 +6,7 @@ import os
 import re
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import tempfile
 
@@ -241,9 +242,14 @@ with tempfile.TemporaryDirectory(prefix="nix-dotfiles-phase4-") as temporary:
                 assert not (home / target).exists(), target
 
         preferences = toml(home / ".codex/config.toml")
-        assert preferences["model"] == "gpt-6.1-sol"
+        if populated:
+            assert preferences["model"] == "old-model"
+        else:
+            assert preferences["model"] == "gpt-6.1-sol"
         assert preferences["model_reasoning_effort"] == "medium"
         assert preferences["features"]["hooks"] is True
+        assert stat.S_IMODE(
+            (home / ".codex/config.toml").stat().st_mode) == 0o600
         if populated:
             assert preferences["notify"] == ["/local/app"]
             assert preferences["mcp_servers"]["local"]["command"] == "/local/mcp"
